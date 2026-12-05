@@ -1,0 +1,10 @@
+{
+  "name": "performance-k6",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "serverest": "3.2.2"
+  }
+}

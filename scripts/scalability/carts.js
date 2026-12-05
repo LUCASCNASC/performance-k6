@@ -19,7 +19,7 @@ export function teardown(fixture) {
 
 export default function (fixture) {
   const cartsResponse = http.get(`${BASE_URL}/carrinhos`, {
-    tags: { name: 'scalability.carts.list' },
+    tags: { phase: 'workload', name: 'scalability.carts.list' },
   });
   checkJsonResponse(
     cartsResponse,
@@ -29,7 +29,7 @@ export default function (fixture) {
 
   const cartResponse = http.get(
     `${BASE_URL}/carrinhos/${encodeURIComponent(fixture.cartId)}`,
-    { tags: { name: 'scalability.carts.get' } },
+    { tags: { phase: 'workload', name: 'scalability.carts.get' } },
   );
   checkJsonResponse(
     cartResponse,

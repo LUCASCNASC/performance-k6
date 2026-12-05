@@ -4,14 +4,14 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      external_smoke:
+        description: Run smoke tests against the configured external environment
+        type: boolean
+        default: false
 
 permissions:
   contents: read
-
-env:
-  BASE_URL: ${{ vars.SERVEREST_BASE_URL || 'https://serverest.dev' }}
-  USER_EMAIL: ${{ secrets.SERVEREST_USER_EMAIL || '' }}
-  USER_PASSWORD: ${{ secrets.SERVEREST_USER_PASSWORD || '' }}
 
 jobs:
   tests:
@@ -21,6 +21,15 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
 
       - name: Set up k6
         uses: grafana/setup-k6-action@v1
@@ -35,6 +44,55 @@ jobs:
     name: Smoke test (${{ matrix.script }})
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      BASE_URL: http://127.0.0.1:3000
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        script: [login, users, products, carts]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Set up k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Start isolated ServeRest
+        run: |
+          node node_modules/serverest/src/server.js --nodoc > "$RUNNER_TEMP/serverest.log" 2>&1 &
+          server_pid=$!
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --max-time 1 "$BASE_URL/produtos" > /dev/null; then
+              exit 0
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/serverest.log"
+          exit 1
+
+      - name: Run smoke test
+        run: k6 run "scripts/smoke/${{ matrix.script }}.js"
+
+  external-smoke:
+    name: External smoke test (${{ matrix.script }})
+    if: github.event_name == 'workflow_dispatch' && inputs.external_smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE_URL: ${{ vars.SERVEREST_BASE_URL || 'https://serverest.dev' }}
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -47,13 +105,16 @@ jobs:
       - name: Set up k6
         uses: grafana/setup-k6-action@v1
 
-      - name: Run smoke test
+      - name: Run external smoke test
         run: k6 run "scripts/smoke/${{ matrix.script }}.js"
 
   health:
-    name: Check application health
+    name: Check external application health
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    env:
+      BASE_URL: ${{ vars.SERVEREST_BASE_URL || 'https://serverest.dev' }}
     steps:
       - name: Check API availability and response
         run: |

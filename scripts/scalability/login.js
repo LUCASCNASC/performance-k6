@@ -23,7 +23,7 @@ export default function (fixture) {
     JSON.stringify({ email: fixture.user.email, password: fixture.user.password }),
     {
       headers: { 'Content-Type': 'application/json' },
-      tags: { name: 'scalability.login' },
+      tags: { phase: 'workload', name: 'scalability.login' },
     },
   );
 

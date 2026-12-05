@@ -16,6 +16,7 @@ export const LOAD_OPTIONS = {
   thresholds: {
     checks: ['rate==1'],
     http_req_failed: ['rate<0.05'],
+    'http_req_failed{phase:workload}': ['rate<0.05'],
   },
 };
 
@@ -31,6 +32,7 @@ export const STRESS_OPTIONS = {
   thresholds: {
     checks: ['rate==1'],
     http_req_failed: ['rate<0.05'],
+    'http_req_failed{phase:workload}': ['rate<0.05'],
   },
 };
 
@@ -43,6 +45,7 @@ export const ENDURANCE_OPTIONS = {
   thresholds: {
     checks: ['rate==1'],
     http_req_failed: ['rate<0.05'],
+    'http_req_failed{phase:workload}': ['rate<0.05'],
   },
 };
 
@@ -57,6 +60,7 @@ export const SCALABILITY_OPTIONS = {
   thresholds: {
     checks: ['rate==1'],
     http_req_failed: ['rate<0.05'],
+    'http_req_failed{phase:workload}': ['rate<0.05'],
   },
 };
 
@@ -68,6 +72,7 @@ export const VOLUME_OPTIONS = {
   thresholds: {
     checks: ['rate==1'],
     http_req_failed: ['rate<0.05'],
+    'http_req_failed{phase:workload}': ['rate<0.05'],
   },
 };
 
@@ -83,5 +88,6 @@ export const SPIKE_OPTIONS = {
   thresholds: {
     checks: ['rate==1'],
     http_req_failed: ['rate<0.05'],
+    'http_req_failed{phase:workload}': ['rate<0.05'],
   },
 };

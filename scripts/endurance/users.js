@@ -13,7 +13,7 @@ export function teardown(fixture) {
 
 export default function (fixture) {
   const usersResponse = http.get(`${BASE_URL}/usuarios`, {
-    tags: { name: 'endurance.users.list' },
+    tags: { phase: 'workload', name: 'endurance.users.list' },
   });
   checkJsonResponse(
     usersResponse,
@@ -22,7 +22,7 @@ export default function (fixture) {
   );
 
   const userResponse = http.get(`${BASE_URL}/usuarios/${encodeURIComponent(fixture.user.id)}`, {
-    tags: { name: 'endurance.users.get' },
+    tags: { phase: 'workload', name: 'endurance.users.get' },
   });
   checkJsonResponse(
     userResponse,

@@ -14,7 +14,7 @@ export function teardown(fixture) {
 
 export default function (fixture) {
   const usersResponse = http.get(`${BASE_URL}/usuarios`, {
-    tags: { name: 'load.users.list' },
+    tags: { phase: 'workload', name: 'load.users.list' },
   });
   checkJsonResponse(
     usersResponse,
@@ -23,7 +23,7 @@ export default function (fixture) {
   );
 
   const userResponse = http.get(`${BASE_URL}/usuarios/${encodeURIComponent(fixture.user.id)}`, {
-    tags: { name: 'load.users.get' },
+    tags: { phase: 'workload', name: 'load.users.get' },
   });
   checkJsonResponse(
     userResponse,

@@ -20,7 +20,7 @@ export default function (fixture) {
 
   const response = http.post(`${BASE_URL}/login`, payload, {
     headers: { 'Content-Type': 'application/json' },
-    tags: { name: 'stress.login' },
+    tags: { phase: 'workload', name: 'stress.login' },
   });
 
   let body;

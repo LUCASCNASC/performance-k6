@@ -14,7 +14,7 @@ export function teardown(fixture) {
 
 export default function (fixture) {
   const productsResponse = http.get(`${BASE_URL}/produtos`, {
-    tags: { name: 'load.products.list' },
+    tags: { phase: 'workload', name: 'load.products.list' },
   });
   checkJsonResponse(
     productsResponse,
@@ -23,7 +23,7 @@ export default function (fixture) {
   );
 
   const productResponse = http.get(`${BASE_URL}/produtos/${encodeURIComponent(fixture.productId)}`, {
-    tags: { name: 'load.products.get' },
+    tags: { phase: 'workload', name: 'load.products.get' },
   });
   checkJsonResponse(
     productResponse,

@@ -7,15 +7,15 @@ observar como o ServRest se comporta quando a baixa de estoque (read-then-write 
 
 O que o script faz:
 
-1. **Setup:** cria usuário admin, cria produto com `estoqueInicial = VUs * quantidade` e
-   registra o estoque de partida;
-2. **Teste:** todos os VUs tentam criar carrinho com `quantidade` do mesmo produto;
-3. **Teardown:** cancela a compra do usuário (devolve estoque), deleta produto e usuário.
+1. **Setup:** cria administrador, produto com `estoqueInicial = VUs * quantidade` e um
+   comprador autenticado por VU;
+2. **Teste:** os VUs aguardam um horário comum e tentam criar carrinhos para o mesmo produto;
+3. **Teardown:** cancela os carrinhos, consulta o estoque e remove produto e usuários.
 
-Como cada usuário só pode ter 1 carrinho, parte das tentativas recebe 400
-"Não é permitido ter mais de 1 carrinho" — isso é esperado. O que se observa é o **estoque
-final** do produto: com baixa atômica ele deveria voltar exatamente ao valor inicial após
-os cancelamentos; desvios indicam baixas/estornos inconsistentes sob concorrência.
+O teste verifica se cada VU estava pronto antes do horário comum e iniciou em até um segundo.
+`race_start_delay` registra o atraso em milissegundos; esse alinhamento não garante que as
+requisições cheguem simultaneamente à API. O **estoque final** deveria voltar ao valor inicial
+após os cancelamentos; desvios indicam baixas/estornos inconsistentes sob concorrência.
 
 A discrepância é medida pela métrica `stock_discrepancy` (contador) e reportada no console
 (`race-estoque: ...`). Nas execuções contra `https://serverest.dev` já foram observados

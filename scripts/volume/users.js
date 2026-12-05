@@ -20,7 +20,7 @@ export function teardown(fixture) {
 
 export default function (fixture) {
   const response = http.get(`${BASE_URL}/usuarios`, {
-    tags: { name: 'volume.users.list' },
+    tags: { phase: 'workload', name: 'volume.users.list' },
   });
   const expectedIds = fixture.users.map((user) => user.id);
 
