@@ -1,7 +1,9 @@
 import { spawnSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 
-const contractUrl =
-  'https://raw.githubusercontent.com/ServeRest/ServeRest/c52ce7359a414febd771ae394e66a8718a974e28/docs/swagger.json';
+const require = createRequire(import.meta.url);
+const contractPath = require.resolve('serverest/docs/swagger.json');
 const requiredOperations = [
   ['post', '/login'],
   ['get', '/usuarios'],
@@ -51,12 +53,7 @@ const k6Scripts = [
   'scripts/volume/carts.js',
 ];
 
-const response = await fetch(contractUrl, { signal: AbortSignal.timeout(15000) });
-if (!response.ok) {
-  throw new Error(`Could not download ServeRest OpenAPI contract: HTTP ${response.status}`);
-}
-
-const spec = await response.json();
+const spec = JSON.parse(await readFile(contractPath, 'utf8'));
 const missingOperations = requiredOperations
   .filter(([method, path]) => !spec.paths?.[path]?.[method])
   .map(([method, path]) => `${method.toUpperCase()} ${path}`);

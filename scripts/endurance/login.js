@@ -18,7 +18,7 @@ export default function (fixture) {
     JSON.stringify({ email: fixture.user.email, password: fixture.user.password }),
     {
       headers: { 'Content-Type': 'application/json' },
-      tags: { name: 'endurance.login' },
+      tags: { phase: 'workload', name: 'endurance.login' },
     },
   );
 

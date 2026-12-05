@@ -1,11 +1,13 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
-import { Counter } from 'k6/metrics';
+import { Counter, Trend } from 'k6/metrics';
 import { BASE_URL, requirePerformanceBaseUrl } from '../common.js';
+import { createUserFixture, loginFixtureUser, createProductFixture } from '../lib/fixtures.js';
 
 const createdCarts = new Counter('race_carts_created');
 const stockRejections = new Counter('race_stock_rejections');
 const stockDiscrepancy = new Counter('stock_discrepancy');
+const startDelayMetric = new Trend('race_start_delay', true);
 
 const VUS = Number(__ENV.RACE_VUS || 10);
 const QTY = Number(__ENV.RACE_QTY || 1);
@@ -32,7 +34,7 @@ function json(method, path, payload, authorization, expectedStatus, name) {
     method,
     `${BASE_URL}${path}`,
     payload === undefined ? null : JSON.stringify(payload),
-    { headers, tags: { name } },
+    { headers, tags: { name, phase: name.startsWith('teardown.') ? 'teardown' : 'workload' } },
   );
   if (expectedStatus !== undefined) {
     check(res, {
@@ -49,63 +51,54 @@ function json(method, path, payload, authorization, expectedStatus, name) {
 export function setup() {
   requirePerformanceBaseUrl();
 
-  const suffix = `${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
-  const admin = {
-    nome: `k6 race admin ${suffix}`,
-    email: `k6.race.${suffix}@example.com`,
-    password: `Race-${suffix}`,
-    administrador: 'true',
-  };
-  const created = json('POST', '/usuarios', admin, null, 201, 'setup.create-admin');
-  if (!created.body || !created.body._id) throw new Error('setup: falha ao criar usuário admin');
-
-  const login = json('POST', '/login', { email: admin.email, password: admin.password }, null, 200, 'setup.login');
-  if (!login.body || typeof login.body.authorization !== 'string') throw new Error('setup: falha ao autenticar admin');
-  const authorization = login.body.authorization;
-
-  const product = json(
-    'POST',
-    '/produtos',
-    { nome: `k6 race product ${suffix}`, preco: 10, descricao: `Estoque inicial ${STOCK}`, quantidade: STOCK },
-    authorization,
-    201,
-    'setup.create-product',
-  );
-  if (!product.body || !product.body._id) throw new Error('setup: falha ao criar produto');
-
-  return {
-    adminId: created.body._id,
-    adminEmail: admin.email,
-    adminPassword: admin.password,
-    authorization,
-    productId: product.body._id,
+  const data = {
+    adminId: null,
+    authorization: null,
+    productId: null,
+    buyers: [],
     stock: STOCK,
     qty: QTY,
   };
+
+  try {
+    const admin = createUserFixture(true);
+    data.adminId = admin.id;
+    data.authorization = loginFixtureUser(admin);
+    data.productId = createProductFixture(data.authorization, STOCK);
+
+    for (let index = 0; index < VUS; index += 1) {
+      const buyer = createUserFixture(false);
+      const entry = { id: buyer.id, authorization: null };
+      data.buyers.push(entry);
+      entry.authorization = loginFixtureUser(buyer);
+    }
+
+    data.startAt = Date.now() + 5000;
+    return data;
+  } catch (error) {
+    try {
+      cleanup(data);
+    } catch (cleanupError) {
+      throw new Error(`${error.message}; ${cleanupError.message}`);
+    }
+    throw error;
+  }
 }
 
 export default function (data) {
-  const suffix = `${Date.now()}-${__VU}-${Math.random().toString(36).slice(2, 8)}`;
-  const user = {
-    nome: `k6 race buyer ${suffix}`,
-    email: `k6.race.buyer.${suffix}@example.com`,
-    password: `Race-${suffix}`,
-    administrador: 'false',
-  };
-  const created = json('POST', '/usuarios', user, null, 201, 'race.create-buyer');
-  if (!created.body || !created.body._id) return;
-  const buyerId = created.body._id;
+  const buyer = data.buyers[__VU - 1];
+  const wait = data.startAt - Date.now();
+  if (!check(wait, { 'race: VU pronto antes do início': (remaining) => remaining > 0 })) return;
+  sleep(wait / 1000);
+  const startDelay = Date.now() - data.startAt;
+  startDelayMetric.add(Math.max(0, startDelay));
+  check(startDelay, { 'race: início dentro de 1 segundo': (delay) => delay < 1000 });
 
-  const login = json('POST', '/login', { email: user.email, password: user.password }, null, 200, 'race.login-buyer');
-  if (!login.body || typeof login.body.authorization !== 'string') return;
-  const buyerAuthorization = login.body.authorization;
-
-  // Todos os VUs chegam aqui praticamente ao mesmo tempo: é a janela da disputa.
   const cart = json(
     'POST',
     '/carrinhos',
     { produtos: [{ idProduto: data.productId, quantidade: data.qty }] },
-    buyerAuthorization,
+    buyer.authorization,
     undefined,
     'race.create-cart',
   );
@@ -119,18 +112,34 @@ export default function (data) {
   } else {
     check(cart, { 'race: resposta conhecida do contrato': () => cart.status === 400 });
   }
+}
 
-  // Mantém o carrinho vivo por um instante para a disputa ocorrer com os carrinhos coexistindo.
-  sleep(2);
-
-  // Cancela a própria compra: devolve a quantidade ao estoque e remove o carrinho.
-  const cancel = json('DELETE', '/carrinhos/cancelar-compra', undefined, buyerAuthorization, 200, 'race.cancel-cart');
-  check(cancel, { 'race: cancelamento é HTTP 200': (r) => r.status === 200 });
-
-  json('DELETE', `/usuarios/${encodeURIComponent(buyerId)}`, undefined, null, 200, 'race.delete-buyer');
+function cleanup(data, cancelCarts = true) {
+  const errors = [];
+  function remove(path, authorization, name) {
+    const result = json('DELETE', path, undefined, authorization, 200, name);
+    if (result.status !== 200) errors.push(`${name}: HTTP ${result.status}`);
+  }
+  for (const buyer of data.buyers) {
+    if (cancelCarts && buyer.authorization) {
+      remove('/carrinhos/cancelar-compra', buyer.authorization, 'teardown.cancel-cart');
+    }
+    remove(`/usuarios/${encodeURIComponent(buyer.id)}`, null, 'teardown.delete-buyer');
+  }
+  if (data.productId && data.authorization) {
+    remove(`/produtos/${encodeURIComponent(data.productId)}`, data.authorization, 'teardown.delete-product');
+  }
+  if (data.adminId) {
+    remove(`/usuarios/${encodeURIComponent(data.adminId)}`, null, 'teardown.delete-admin');
+  }
+  if (errors.length) throw new Error(`Race cleanup failed: ${errors.join('; ')}`);
 }
 
 export function teardown(data) {
+  for (const buyer of data.buyers) {
+    json('DELETE', '/carrinhos/cancelar-compra', undefined, buyer.authorization, 200, 'teardown.cancel-cart');
+  }
+
   // Mede o estoque final do produto e compara com o inicial.
   const product = json(
     'GET',
@@ -149,11 +158,10 @@ export function teardown(data) {
       // o teste mede e reporta a discrepância (stock_discrepancy) em vez de reprovar.
       'race: estoque final consultável e não negativo': (r) => r.finalStock >= 0,
     });
-    console.log(`race-estoque: inicial=${expected} final=${finalStock} discrepancia=${Math.abs(finalStock - expected)} carrinhos_criados=${createdCarts.value || 'n/a'} rejeicoes_estoque=${stockRejections.value || 'n/a'}`);
+    console.log(`race-estoque: inicial=${expected} final=${finalStock} discrepancia=${Math.abs(finalStock - expected)}`);
   } else {
     check(null, { 'race: estoque final consultável': () => false });
   }
 
-  json('DELETE', `/produtos/${encodeURIComponent(data.productId)}`, undefined, data.authorization, 200, 'teardown.delete-product');
-  json('DELETE', `/usuarios/${encodeURIComponent(data.adminId)}`, undefined, data.authorization, 200, 'teardown.delete-admin');
+  cleanup(data, false);
 }

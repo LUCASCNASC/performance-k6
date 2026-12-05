@@ -1,7 +1,7 @@
 import http from 'k6/http';
 import { requirePerformanceBaseUrl } from './config.js';
 
-function requestJson(method, path, expectedStatus, payload, authorization, name) {
+function requestJson(method, path, expectedStatus, payload, authorization, name, phase = 'setup') {
   const headers = { 'Content-Type': 'application/json' };
   if (authorization) {
     headers.Authorization = authorization;
@@ -11,21 +11,54 @@ function requestJson(method, path, expectedStatus, payload, authorization, name)
     method,
     `${requirePerformanceBaseUrl()}${path}`,
     payload === undefined ? null : JSON.stringify(payload),
-    { headers, tags: { name: `fixture.${name}` } },
+    { headers, tags: { name: `fixture.${name}`, phase } },
   );
 
   if (response.status !== expectedStatus) {
-    throw new Error(`${method} ${path} expected HTTP ${expectedStatus}, received ${response.status}`);
+    const error = new Error(`${method} ${path} expected HTTP ${expectedStatus}, received ${response.status}`);
+    error.status = response.status;
+    throw error;
   }
 
   try {
     return JSON.parse(response.body);
   } catch (error) {
-    throw new Error(`${method} ${path} returned invalid JSON`);
+    const parseError = new Error(`${method} ${path} returned invalid JSON`);
+    parseError.status = response.status;
+    throw parseError;
   }
 }
 
-function createUserFixture(admin) {
+function recoverAmbiguousCreate(error, cleanup) {
+  if (error.status === 0 || error.status >= 500 || error.status === 201) {
+    try {
+      cleanup();
+    } catch (cleanupError) {
+      throw new Error(`${error.message}; ambiguous creation cleanup failed: ${cleanupError.message}`);
+    }
+  }
+  throw error;
+}
+
+function deleteMatchingRecord(collection, field, value, authorization) {
+  const result = requestJson(
+    'GET', `/${collection}?${field}=${encodeURIComponent(value)}`, 200,
+    undefined, authorization, `${collection}.recover`,
+  );
+  if (!Array.isArray(result[collection])) {
+    throw new Error(`GET /${collection} returned an invalid collection`);
+  }
+  const matches = result[collection].filter((record) => record[field] === value);
+  if (matches.length > 1 || matches.some((record) => typeof record._id !== 'string' || !record._id)) {
+    throw new Error(`Cannot safely identify ${collection} fixture for cleanup`);
+  }
+  if (matches.length === 1) {
+    requestJson('DELETE', `/${collection}/${encodeURIComponent(matches[0]._id)}`,
+      200, undefined, authorization, `${collection}.recover-delete`);
+  }
+}
+
+export function createUserFixture(admin) {
   const uniqueId = `${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
   const user = {
     nome: `k6 test ${uniqueId}`,
@@ -33,16 +66,20 @@ function createUserFixture(admin) {
     password: `k6-${uniqueId}`,
     administrador: admin ? 'true' : 'false',
   };
-  const response = requestJson('POST', '/usuarios', 201, user, null, 'users.create');
-
-  if (typeof response._id !== 'string' || response._id.length === 0) {
-    throw new Error('POST /usuarios did not return a user ID');
+  try {
+    const response = requestJson('POST', '/usuarios', 201, user, null, 'users.create');
+    if (typeof response._id !== 'string' || response._id.length === 0) {
+      const error = new Error('POST /usuarios did not return a user ID');
+      error.status = 201;
+      throw error;
+    }
+    return Object.assign({}, user, { id: response._id });
+  } catch (error) {
+    recoverAmbiguousCreate(error, () => deleteMatchingRecord('usuarios', 'email', user.email, null));
   }
-
-  return Object.assign({}, user, { id: response._id });
 }
 
-function loginFixtureUser(user) {
+export function loginFixtureUser(user, phase = 'setup') {
   const response = requestJson(
     'POST',
     '/login',
@@ -50,6 +87,7 @@ function loginFixtureUser(user) {
     { email: user.email, password: user.password },
     null,
     'login',
+    phase,
   );
 
   if (typeof response.authorization !== 'string' || response.authorization.length === 0) {
@@ -59,44 +97,49 @@ function loginFixtureUser(user) {
   return response.authorization;
 }
 
-function createProductFixture(authorization, quantity = 100) {
+export function createProductFixture(authorization, quantity = 100) {
   const uniqueId = `${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
-  const response = requestJson(
-    'POST',
-    '/produtos',
-    201,
-    {
-      nome: `k6 test product ${uniqueId}`,
-      preco: 10,
-      descricao: `Temporary k6 fixture ${uniqueId}`,
-      quantidade: quantity,
-    },
-    authorization,
-    'products.create',
-  );
-
-  if (typeof response._id !== 'string' || response._id.length === 0) {
-    throw new Error('POST /produtos did not return a product ID');
+  const product = {
+    nome: `k6 test product ${uniqueId}`,
+    preco: 10,
+    descricao: `Temporary k6 fixture ${uniqueId}`,
+    quantidade: quantity,
+  };
+  try {
+    const response = requestJson('POST', '/produtos', 201, product, authorization, 'products.create');
+    if (typeof response._id !== 'string' || response._id.length === 0) {
+      const error = new Error('POST /produtos did not return a product ID');
+      error.status = 201;
+      throw error;
+    }
+    return response._id;
+  } catch (error) {
+    recoverAmbiguousCreate(error, () => deleteMatchingRecord('produtos', 'nome', product.nome, authorization));
   }
-
-  return response._id;
 }
 
 function createCartFixture(productId, authorization) {
-  const response = requestJson(
-    'POST',
-    '/carrinhos',
-    201,
-    { produtos: [{ idProduto: productId, quantidade: 1 }] },
-    authorization,
-    'carts.create',
-  );
+  try {
+    const response = requestJson(
+      'POST',
+      '/carrinhos',
+      201,
+      { produtos: [{ idProduto: productId, quantidade: 1 }] },
+      authorization,
+      'carts.create',
+    );
 
-  if (typeof response._id !== 'string' || response._id.length === 0) {
-    throw new Error('POST /carrinhos did not return a cart ID');
+    if (typeof response._id !== 'string' || response._id.length === 0) {
+      const error = new Error('POST /carrinhos did not return a cart ID');
+      error.status = 201;
+      throw error;
+    }
+    return response._id;
+  } catch (error) {
+    recoverAmbiguousCreate(error, () => requestJson(
+      'DELETE', '/carrinhos/cancelar-compra', 200, undefined, authorization, 'carts.recover',
+    ));
   }
-
-  return response._id;
 }
 
 export function teardownFixture(fixture) {
@@ -119,13 +162,13 @@ export function teardownFixture(fixture) {
 
   if (fixture.productId || fixture.cartId) {
     attempt('authenticate for cleanup', () => {
-      authorization = loginFixtureUser(fixture.user);
+      authorization = loginFixtureUser(fixture.user, 'teardown');
     });
   }
 
   if (fixture.cartId && authorization) {
     attempt('cancel cart', () => {
-      requestJson('DELETE', '/carrinhos/cancelar-compra', 200, undefined, authorization, 'carts.cancel');
+      requestJson('DELETE', '/carrinhos/cancelar-compra', 200, undefined, authorization, 'carts.cancel', 'teardown');
     });
   }
 
@@ -138,6 +181,7 @@ export function teardownFixture(fixture) {
         undefined,
         authorization,
         'products.delete',
+        'teardown',
       );
     });
   }
@@ -150,6 +194,7 @@ export function teardownFixture(fixture) {
       undefined,
       null,
       'users.delete',
+      'teardown',
     );
   });
 
@@ -266,7 +311,7 @@ export function teardownVolumeFixture(fixture) {
   for (const cart of fixture.carts) {
     if (cart.cartId) {
       attempt(`cancel cart ${cart.cartId}`, () => {
-        const authorization = loginFixtureUser(cart.user);
+        const authorization = loginFixtureUser(cart.user, 'teardown');
         requestJson(
           'DELETE',
           '/carrinhos/cancelar-compra',
@@ -274,6 +319,7 @@ export function teardownVolumeFixture(fixture) {
           undefined,
           authorization,
           'carts.cancel',
+          'teardown',
         );
       });
     }
@@ -286,6 +332,7 @@ export function teardownVolumeFixture(fixture) {
         undefined,
         null,
         'users.delete',
+        'teardown',
       );
     });
   }
@@ -299,6 +346,7 @@ export function teardownVolumeFixture(fixture) {
         undefined,
         null,
         'users.delete',
+        'teardown',
       );
     });
   }
@@ -310,7 +358,7 @@ export function teardownVolumeFixture(fixture) {
       if (!fixture.admin) {
         throw new Error('Cannot authenticate without the volume fixture admin');
       }
-      adminAuthorization = loginFixtureUser(fixture.admin);
+      adminAuthorization = loginFixtureUser(fixture.admin, 'teardown');
     } catch (error) {
       errors.push(`authenticate volume fixture admin for cleanup: ${error.message}`);
       productsCleaned = false;
@@ -327,6 +375,7 @@ export function teardownVolumeFixture(fixture) {
           undefined,
           adminAuthorization,
           'products.delete',
+          'teardown',
         );
       } catch (error) {
         errors.push(`delete product ${productId}: ${error.message}`);
@@ -344,6 +393,7 @@ export function teardownVolumeFixture(fixture) {
         undefined,
         null,
         'users.delete',
+        'teardown',
       );
     });
   }

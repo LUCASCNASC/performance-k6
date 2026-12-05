@@ -20,7 +20,7 @@ export function teardown(fixture) {
 
 export default function (fixture) {
   const response = http.get(`${BASE_URL}/carrinhos`, {
-    tags: { name: 'volume.carts.list' },
+    tags: { phase: 'workload', name: 'volume.carts.list' },
   });
   const expectedIds = fixture.carts.map((cart) => cart.cartId);
 

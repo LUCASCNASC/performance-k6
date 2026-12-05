@@ -39,10 +39,10 @@ $env:USER_PASSWORD = "sua-senha"
 
 ## GitHub Actions
 
-O workflow [API checks](../../.github/workflows/api-checks.yml) é executado em `push`, `pull_request` e sob demanda. Ele valida as operações de um contrato OpenAPI fixado por commit, carrega os scripts k6, verifica setup e teardown com um stub HTTP local, executa cada smoke test em seu próprio job e verifica a disponibilidade da API com `GET /produtos`.
+O workflow [API checks](../../.github/workflows/api-checks.yml) é executado em `push`, `pull_request` e sob demanda. Ele valida o contrato fornecido pelo pacote ServeRest fixado no lockfile, carrega os scripts k6 e verifica fixtures com um stub local, incluindo falhas de setup e limpeza. Cada smoke test roda em seu próprio job com uma instância ServeRest isolada e cria seu próprio usuário temporário.
 
-O ServeRest não documenta um endpoint dedicado de health check; por isso, o job `health` usa `GET /produtos` e valida o status HTTP e o formato básico da resposta. A validação local de fixtures não acessa o ServeRest.
+O job `health` externo é executado somente sob demanda. Ele usa `GET /produtos`, pois o ServeRest não documenta um endpoint dedicado de health check. Para executar também os smoke tests no ambiente externo, selecione `external_smoke` ao iniciar manualmente o workflow; a opção fica desativada por padrão.
 
-Para apontar o workflow a outro ambiente, configure a variável de repositório `SERVEREST_BASE_URL`. Opcionalmente, configure os secrets `SERVEREST_USER_EMAIL` e `SERVEREST_USER_PASSWORD`; se ambos não forem definidos, o smoke de login cria um usuário temporário e o remove ao final.
+Para apontar o health check externo a outro ambiente, configure a variável de repositório `SERVEREST_BASE_URL`. A pipeline não utiliza credenciais persistentes nos smoke tests; localmente, as variáveis de credenciais continuam opcionais.
 
 Os cenários de carga e seu perfil padrão estão documentados em [`scripts/load/README.md`](../load/README.md); os de pico estão em [`scripts/spike/README.md`](../spike/README.md).

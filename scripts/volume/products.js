@@ -20,7 +20,7 @@ export function teardown(fixture) {
 
 export default function (fixture) {
   const response = http.get(`${BASE_URL}/produtos`, {
-    tags: { name: 'volume.products.list' },
+    tags: { phase: 'workload', name: 'volume.products.list' },
   });
 
   checkJsonResponse(
