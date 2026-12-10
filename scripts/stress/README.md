@@ -27,3 +27,5 @@ k6 run .\scripts\stress\users.js
 Cada teste cria e remove temporariamente os dados necessários.
 
 Stress tests podem degradar o serviço e não são executados automaticamente no GitHub Actions. Comece em um ambiente controlado; ajuste estágios e VUs na linha de comando somente quando o ambiente e a capacidade disponível forem conhecidos.
+
+O teste específico de concorrência de estoque está documentado em [RACE-README.md](RACE-README.md).

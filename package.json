@@ -4,6 +4,11 @@
   "engines": {
     "node": ">=22"
   },
+  "scripts": {
+    "validate": "node --test scripts/checks/discover-scripts.test.mjs && node scripts/checks/validate.mjs",
+    "validate:fixtures": "node scripts/checks/validate-fixtures.mjs",
+    "check": "npm run validate && npm run validate:fixtures"
+  },
   "devDependencies": {
     "serverest": "3.2.2"
   }
