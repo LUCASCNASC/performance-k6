@@ -35,10 +35,10 @@ jobs:
         uses: grafana/setup-k6-action@v1
 
       - name: Run fast validation
-        run: node scripts/checks/validate.mjs
+        run: npm run validate
 
       - name: Verify fixture setup and teardown against local stub
-        run: node scripts/checks/validate-fixtures.mjs
+        run: npm run validate:fixtures
 
   smoke:
     name: Smoke test (${{ matrix.script }})

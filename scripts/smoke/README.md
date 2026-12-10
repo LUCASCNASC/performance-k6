@@ -1,6 +1,6 @@
 # Smoke tests do ServeRest
 
-Os quatro scripts cobrem os métodos documentados em `serverest.json`: login; listagem, criação, consulta, atualização e exclusão de usuários e produtos; e listagem, criação, consulta, cancelamento e conclusão de carrinhos. Cada execução roda uma vez, com um VU. Os módulos compartilhados ficam em [`scripts/lib/`](../lib/) e são reexportados por [`scripts/common.js`](../common.js).
+Os quatro scripts cobrem os métodos documentados no contrato OpenAPI do pacote ServeRest fixado no lockfile: login; listagem, criação, consulta, atualização e exclusão de usuários e produtos; e listagem, criação, consulta, cancelamento e conclusão de carrinhos. Cada execução roda uma vez, com um VU. Os módulos compartilhados ficam em [`scripts/lib/`](../lib/) e são reexportados por [`scripts/common.js`](../common.js).
 
 Os testes que alteram dados criam registros temporários com valores únicos, validam o estado após atualizações/exclusões e tentam limpar os registros ao final. `login.js` cria e remove um usuário temporário quando nenhuma credencial é configurada. Se `USER_EMAIL` e `USER_PASSWORD` forem informados juntos, testa essas credenciais; informar somente uma variável faz o check falhar.
 

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { discoverScripts } from './discover-scripts.mjs';
 
 const require = createRequire(import.meta.url);
 const contractPath = require.resolve('serverest/docs/swagger.json');
@@ -22,36 +23,7 @@ const requiredOperations = [
   ['delete', '/carrinhos/concluir-compra'],
   ['delete', '/carrinhos/cancelar-compra'],
 ];
-const k6Scripts = [
-  'scripts/smoke/login.js',
-  'scripts/smoke/users.js',
-  'scripts/smoke/products.js',
-  'scripts/smoke/carts.js',
-  'scripts/load/login.js',
-  'scripts/load/users.js',
-  'scripts/load/products.js',
-  'scripts/load/carts.js',
-  'scripts/spike/login.js',
-  'scripts/spike/users.js',
-  'scripts/spike/products.js',
-  'scripts/spike/carts.js',
-  'scripts/stress/login.js',
-  'scripts/stress/users.js',
-  'scripts/stress/products.js',
-  'scripts/stress/carts.js',
-  'scripts/stress/cart-stock-race.js',
-  'scripts/endurance/login.js',
-  'scripts/endurance/users.js',
-  'scripts/endurance/products.js',
-  'scripts/endurance/carts.js',
-  'scripts/scalability/login.js',
-  'scripts/scalability/users.js',
-  'scripts/scalability/products.js',
-  'scripts/scalability/carts.js',
-  'scripts/volume/users.js',
-  'scripts/volume/products.js',
-  'scripts/volume/carts.js',
-];
+const k6Scripts = await discoverScripts('scripts');
 
 const spec = JSON.parse(await readFile(contractPath, 'utf8'));
 const missingOperations = requiredOperations
