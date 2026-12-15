@@ -209,7 +209,7 @@ export function createFixture(type) {
   }
 
   requirePerformanceBaseUrl();
-  const fixture = { type, user: null, productId: null, cartId: null };
+  const fixture = { user: null, productId: null, cartId: null };
 
   try {
     fixture.user = createUserFixture(type !== 'users');
@@ -245,7 +245,6 @@ export function createVolumeFixture(type, recordCount) {
 
   requirePerformanceBaseUrl();
   const fixture = {
-    type,
     admin: null,
     users: [],
     products: [],
