@@ -19,7 +19,7 @@ export default function () {
   };
   let userId;
 
-  // Break skips the remaining requests but still reaches cleanup below.
+  // A failed check skips the remaining requests while still reaching cleanup.
   do {
     const usersResponse = http.get(`${BASE_URL}/usuarios`, {
       tags: { name: 'smoke.users.list' },
@@ -61,7 +61,7 @@ export default function () {
       break;
     }
 
-    // Contrato travado: email duplicado responde 400 com mensagem específica.
+    // The smoke locks in the API contract: duplicate emails must return this specific 400 response.
     const duplicateEmailResponse = http.post(`${BASE_URL}/usuarios`, JSON.stringify(user), {
       headers: { 'Content-Type': 'application/json' },
       tags: { name: 'smoke.users.create-duplicate-email' },

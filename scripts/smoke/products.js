@@ -27,7 +27,7 @@ export default function () {
   let productId;
   let token;
 
-  // Break skips the remaining requests but still reaches cleanup below.
+  // A failed check skips the remaining requests while still reaching cleanup.
   do {
     const productsResponse = http.get(`${BASE_URL}/produtos`, {
       tags: { name: 'smoke.products.list' },
@@ -93,7 +93,7 @@ export default function () {
     if (!createdProduct) break;
     productId = createdProduct._id;
 
-    // Contrato travado: nome de produto duplicado responde 400 com mensagem específica.
+    // The smoke locks in the API contract: duplicate product names must return this specific 400 response.
     const duplicateNameResponse = http.post(`${BASE_URL}/produtos`, JSON.stringify(product), {
       headers: {
         'Content-Type': 'application/json',
@@ -112,7 +112,7 @@ export default function () {
       break;
     }
 
-    // Contrato travado: escrita sem token responde 401 com mensagem específica.
+    // The smoke locks in the API contract: writes without a token must return this specific 401 response.
     const unauthorizedResponse = http.post(`${BASE_URL}/produtos`, JSON.stringify(product), {
       headers: { 'Content-Type': 'application/json' },
       tags: { name: 'smoke.products.create-without-token' },

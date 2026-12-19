@@ -1,6 +1,7 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
+// These root directories contain support code or examples, not runnable k6 scenarios.
 const excludedDirectories = new Set(['checks', 'course', 'lib']);
 
 export async function discoverScripts(scriptsRoot) {

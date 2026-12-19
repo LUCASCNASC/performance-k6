@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 
 let nextId = 1;
+// One-shot faults let the validation exercise malformed responses and failed workload/cleanup paths.
 let fault = null;
 export const state = {
   users: new Map(),

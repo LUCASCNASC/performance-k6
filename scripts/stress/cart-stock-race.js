@@ -11,7 +11,7 @@ const startDelayMetric = new Trend('race_start_delay', true);
 
 const VUS = Number(__ENV.RACE_VUS || 10);
 const QTY = Number(__ENV.RACE_QTY || 1);
-const STOCK = VUS * QTY; // estoque justo: sem sobreposição, todos os pedidos caberiam
+const STOCK = VUS * QTY; // With no overlapping reservations, every VU would have enough stock.
 
 export const options = {
   scenarios: {
@@ -73,6 +73,7 @@ export function setup() {
       entry.authorization = loginFixtureUser(buyer);
     }
 
+    // Finish creating and authenticating every buyer before the VUs issue their competing requests.
     data.startAt = Date.now() + 5000;
     return data;
   } catch (error) {
@@ -89,6 +90,7 @@ export default function (data) {
   const buyer = data.buyers[__VU - 1];
   const wait = data.startAt - Date.now();
   if (!check(wait, { 'race: VU pronto antes do início': (remaining) => remaining > 0 })) return;
+  // Align requests to a shared start time; the measured delay shows scheduler-level skew.
   sleep(wait / 1000);
   const startDelay = Date.now() - data.startAt;
   startDelayMetric.add(Math.max(0, startDelay));
@@ -140,7 +142,7 @@ export function teardown(data) {
     json('DELETE', '/carrinhos/cancelar-compra', undefined, buyer.authorization, 200, 'teardown.cancel-cart');
   }
 
-  // Mede o estoque final do produto e compara com o inicial.
+  // Compare the remaining stock with the initial quantity after all carts are canceled.
   const product = json(
     'GET',
     `/produtos/${encodeURIComponent(data.productId)}`,
@@ -154,8 +156,7 @@ export function teardown(data) {
     const expected = data.stock;
     stockDiscrepancy.add(Math.abs(finalStock - expected));
     check({ finalStock, expected }, {
-      // Com a baixa read-then-write do upstream, desvios são possíveis sob concorrência;
-      // o teste mede e reporta a discrepância (stock_discrepancy) em vez de reprovar.
+      // The upstream read-then-write stock update can race; report the discrepancy rather than treating it as a test failure.
       'race: estoque final consultável e não negativo': (r) => r.finalStock >= 0,
     });
     console.log(`race-estoque: inicial=${expected} final=${finalStock} discrepancia=${Math.abs(finalStock - expected)}`);

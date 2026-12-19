@@ -28,7 +28,7 @@ export default function () {
   let cartId;
   let token;
 
-  // Break skips the remaining requests but still reaches cleanup below.
+  // A failed check skips the remaining requests while still reaching cleanup.
   do {
     const cartsResponse = http.get(`${BASE_URL}/carrinhos`, {
       tags: { name: 'smoke.carts.list' },
@@ -205,7 +205,7 @@ export default function () {
     }
     cartId = null;
 
-    // Contrato travado: cancelamento sem carrinho responde 200 com mensagem específica.
+    // The smoke locks in the API contract: canceling without a cart returns 200 with this message.
     const noCartResponse = http.del(`${BASE_URL}/carrinhos/cancelar-compra`, null, {
       headers: { Authorization: token },
       tags: { name: 'smoke.carts.cancel-without-cart' },
@@ -242,7 +242,7 @@ export default function () {
     if (!secondCart) break;
     cartId = secondCart._id;
 
-    // Contrato travado: não é permitido ter mais de 1 carrinho por usuário.
+    // The smoke locks in the API contract: one user cannot have more than one open cart.
     const duplicateCartResponse = http.post(
       `${BASE_URL}/carrinhos`,
       JSON.stringify({ produtos: items }),

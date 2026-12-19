@@ -30,6 +30,7 @@ function requestJson(method, path, expectedStatus, payload, authorization, name,
 }
 
 function recoverAmbiguousCreate(error, cleanup) {
+  // A create may have succeeded even when its response was lost or malformed; reconcile only ambiguous outcomes instead of retrying the POST.
   if (error.status === 0 || error.status >= 500 || error.status === 201) {
     try {
       cleanup();
@@ -49,6 +50,7 @@ function deleteMatchingRecord(collection, field, value, authorization) {
     throw new Error(`GET /${collection} returned an invalid collection`);
   }
   const matches = result[collection].filter((record) => record[field] === value);
+  // Delete only a single exact match so recovery cannot remove another test's data.
   if (matches.length > 1 || matches.some((record) => typeof record._id !== 'string' || !record._id)) {
     throw new Error(`Cannot safely identify ${collection} fixture for cleanup`);
   }
@@ -166,6 +168,7 @@ export function teardownFixture(fixture) {
     });
   }
 
+  // Cancel carts before deleting their product or owner so the API can restore stock and allow deletion.
   if (fixture.cartId && authorization) {
     attempt('cancel cart', () => {
       requestJson('DELETE', '/carrinhos/cancelar-compra', 200, undefined, authorization, 'carts.cancel', 'teardown');
@@ -308,6 +311,7 @@ export function teardownVolumeFixture(fixture) {
   };
 
   for (const cart of fixture.carts) {
+    // Each cart belongs to its own user; cancel it before removing that user.
     if (cart.cartId) {
       attempt(`cancel cart ${cart.cartId}`, () => {
         const authorization = loginFixtureUser(cart.user, 'teardown');
@@ -383,6 +387,7 @@ export function teardownVolumeFixture(fixture) {
     }
   }
 
+  // Keep the admin until product cleanup succeeds because it is required to authorize those deletions.
   if (fixture.admin && productsCleaned) {
     attempt(`delete admin ${fixture.admin.id}`, () => {
       requestJson(
