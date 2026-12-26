@@ -1,5 +1,7 @@
 # Stress tests do ServeRest
 
+[English](README.md) | **Português**
+
 Os cenários exercitam autenticação e consultas de usuários, produtos e carrinhos, aumentando a carga em etapas para observar o comportamento da API sob carga sustentada. Os testes usam uma fixture criada antes do início da carga e a removem ao final; os dados não dependem de registros preexistentes, que podem ser apagados diariamente.
 
 ## Perfil padrão
@@ -8,24 +10,18 @@ O perfil de `STRESS_OPTIONS` dura 115 segundos: sobe para 5 VUs em 10 segundos, 
 
 ## Executar
 
-Na raiz do repositório:
+Na raiz do repositório, defina `BASE_URL` explicitamente para um ambiente autorizado antes de executar:
 
 ```powershell
+$env:BASE_URL = "http://localhost:3000"
 k6 run .\scripts\stress\login.js
 k6 run .\scripts\stress\users.js
 k6 run .\scripts\stress\products.js
 k6 run .\scripts\stress\carts.js
 ```
 
-Defina `BASE_URL` explicitamente para o ambiente autorizado antes de executar; os testes de carga não usam o host público como fallback:
-
-```powershell
-$env:BASE_URL = "http://localhost:3000"
-k6 run .\scripts\stress\users.js
-```
-
 Cada teste cria e remove temporariamente os dados necessários.
 
-Stress tests podem degradar o serviço e não são executados automaticamente no GitHub Actions. Comece em um ambiente controlado; ajuste estágios e VUs na linha de comando somente quando o ambiente e a capacidade disponível forem conhecidos.
+Stress tests podem degradar o serviço. Os perfis completos não são executados automaticamente no GitHub Actions; a validação executa cenários selecionados contra um stub local com carga reduzida. Comece em um ambiente controlado; ajuste estágios e VUs somente quando o ambiente e a capacidade disponível forem conhecidos.
 
-O teste específico de concorrência de estoque está documentado em [RACE-README.md](RACE-README.md).
+O teste específico de concorrência de estoque está documentado em [RACE-README.pt-BR.md](RACE-README.pt-BR.md).

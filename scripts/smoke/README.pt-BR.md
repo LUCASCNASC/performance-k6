@@ -1,5 +1,7 @@
 # Smoke tests do ServeRest
 
+[English](README.md) | **Português**
+
 Os quatro scripts cobrem os métodos documentados no contrato OpenAPI do pacote ServeRest fixado no lockfile: login; listagem, criação, consulta, atualização e exclusão de usuários e produtos; e listagem, criação, consulta, cancelamento e conclusão de carrinhos. Cada execução roda uma vez, com um VU. Os módulos compartilhados ficam em [`scripts/lib/`](../lib/) e são reexportados por [`scripts/common.js`](../common.js).
 
 Os testes que alteram dados criam registros temporários com valores únicos, validam o estado após atualizações/exclusões e tentam limpar os registros ao final. `login.js` cria e remove um usuário temporário quando nenhuma credencial é configurada. Se `USER_EMAIL` e `USER_PASSWORD` forem informados juntos, testa essas credenciais; informar somente uma variável faz o check falhar.
@@ -43,6 +45,6 @@ O workflow [API checks](../../.github/workflows/api-checks.yml) é executado em 
 
 O job `health` externo é executado somente sob demanda. Ele usa `GET /produtos`, pois o ServeRest não documenta um endpoint dedicado de health check. Para executar também os smoke tests no ambiente externo, selecione `external_smoke` ao iniciar manualmente o workflow; a opção fica desativada por padrão.
 
-Para apontar o health check externo a outro ambiente, configure a variável de repositório `SERVEREST_BASE_URL`. A pipeline não utiliza credenciais persistentes nos smoke tests; localmente, as variáveis de credenciais continuam opcionais.
+Para apontar o health check e os smoke tests externos a outro ambiente, configure a variável de repositório `SERVEREST_BASE_URL`. A pipeline não utiliza credenciais persistentes nos smoke tests; localmente, as variáveis de credenciais continuam opcionais.
 
-Os cenários de carga e seu perfil padrão estão documentados em [`scripts/load/README.md`](../load/README.md); os de pico estão em [`scripts/spike/README.md`](../spike/README.md).
+Os cenários de carga e seu perfil padrão estão documentados em [`scripts/load/README.pt-BR.md`](../load/README.pt-BR.md); os de pico estão em [`scripts/spike/README.pt-BR.md`](../spike/README.pt-BR.md).
