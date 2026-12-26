@@ -1,5 +1,7 @@
 # Teste de concorrência de estoque
 
+[English](RACE-README.md) | **Português**
+
 Disputa N VUs pela mesma reserva de um produto com estoque pequeno e conhecido, para
 observar como o ServRest se comporta quando a baixa de estoque (read-then-write em
 `produtos-service.js`) ocorre sob requisições simultâneas. Fundamenta o requisito R1 de
@@ -29,7 +31,7 @@ $env:BASE_URL = "http://localhost:3000"
 k6 run .\scripts\stress\cart-stock-race.js
 ```
 
-Variáveis opcionais:
+Variáveis:
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
@@ -37,5 +39,5 @@ Variáveis opcionais:
 | `RACE_VUS` | `10` | VUs disputando o mesmo produto |
 | `RACE_QTY` | `1` | quantidade por carrinho |
 
-Este teste **não roda no CI**: cria dados temporários e valida comportamento sensível a
-concorrência; execute-o somente em ambiente autorizado.
+O perfil completo não roda no CI: cria dados temporários e valida comportamento sensível a
+concorrência. A validação usa dois VUs contra um stub local. Execute-o somente em ambiente autorizado.
