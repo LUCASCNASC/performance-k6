@@ -12,7 +12,7 @@
 
 Os cenários ficam em `scripts/<tipo>/`; código compartilhado, em [`scripts/lib/`](scripts/lib/), e verificações locais, em [`scripts/checks/`](scripts/checks/).
 
-## Validação rápida
+## Validação rápida 
 
 Antes de enviar alterações, execute as mesmas verificações usadas pelo workflow:
 
